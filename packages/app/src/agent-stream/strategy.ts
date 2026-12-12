@@ -1,6 +1,6 @@
 import type { ComponentType, ReactElement, ReactNode, RefObject } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
-import type { StreamItem } from "@/types/stream";
+import { getAssistantReply, type StreamItem } from "@/types/stream";
 import type { ReadingRowReplacements } from "./reading-anchor";
 import { continuesResponse } from "./turn-membership";
 import type { StreamHistoryBoundary, StreamRenderSegments } from "./model";
@@ -89,11 +89,14 @@ export interface StreamRenderInput {
   boundary: StreamHistoryBoundary;
   renderers: StreamSegmentRenderers;
   listEmptyComponent: ReactNode;
+  pluginFooters?: ReactNode;
   viewportRef: RefObject<StreamViewportHandle | null>;
   routeBottomAnchorRequest: BottomAnchorRouteRequest | null;
   isAuthoritativeHistoryReady: boolean;
   isInitialHistoryLoading?: boolean;
   revealInitialHistory?: boolean;
+  /** When supplied, the host pane owns the full-pane initial-fill loading overlay. */
+  onInitialHistoryVisibilityChange?: (visible: boolean) => void;
   onNearBottomChange: (value: boolean) => void;
   // The history row under the top of the viewport, for surfaces that mark where the reader
   // is in the transcript. Only the web viewport measures it today.
@@ -185,10 +188,23 @@ export function createStreamStrategy(config: StreamStrategyConfig): StreamStrate
       }
       return items[neighborIndex];
     },
-    collectAssistantResponseContent: (items, startIndex) =>
-      collectResponseItems(items, startIndex, config.assistantTurnTraversalStep)
-        .flatMap((item) => (item.kind === "assistant_message" ? [item.text] : []))
-        .join("\n\n"),
+    collectAssistantResponseContent: (items, startIndex) => {
+      const messages: string[] = [];
+      const seenReplies = new Set<StreamItem>();
+      for (const item of collectResponseItems(
+        items,
+        startIndex,
+        config.assistantTurnTraversalStep,
+      )) {
+        // A transformer can split one reply into several cards. Copy the reply once.
+        const reply = getAssistantReply(item);
+        if (reply && !seenReplies.has(reply)) {
+          seenReplies.add(reply);
+          messages.push(reply.text);
+        }
+      }
+      return messages.join("\n\n");
+    },
     collectAssistantResponseItems: (items, startIndex) =>
       collectResponseItems(items, startIndex, config.assistantTurnTraversalStep),
     isNearBottom: (input) => config.isNearBottom(input),

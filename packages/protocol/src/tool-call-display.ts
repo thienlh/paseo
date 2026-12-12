@@ -1,8 +1,5 @@
-import type { ToolCallTimelineItem } from "./agent-types.js";
-import {
-  buildAgentMessageDisplay,
-  buildPaseoToolDisplay,
-} from "./paseo-tool-presentation/index.js";
+import type { McpToolIdentity, ToolCallTimelineItem } from "./agent-types.js";
+import { buildPaseoToolDisplay } from "./paseo-tool-presentation/index.js";
 import { projectSettledAskUserQuestion } from "./question-tool-display.js";
 import { stripCwdPrefix } from "./path-utils.js";
 import {
@@ -10,11 +7,13 @@ import {
   formatMcpServerName,
   parseMcpToolName,
 } from "./tool-name-normalization.js";
+import { isSpeakToolName } from "./tool-name-normalization.js";
 
 export type ToolCallDisplayInput = Pick<
   ToolCallTimelineItem,
-  "name" | "status" | "error" | "metadata" | "detail" | "agentMessage"
+  "name" | "status" | "error" | "metadata" | "detail"
 > & {
+  mcp?: McpToolIdentity;
   cwd?: string;
   /** Title of the agent a Paseo call targets, when the caller knows it. */
   targetAgentTitle?: string;
@@ -229,6 +228,15 @@ function buildUnknownDetailOverride(input: ToolCallDisplayInput): DetailDisplay 
   return {};
 }
 
+/** The label for a call that no catalog entry or detail names. */
+function buildToolName(name: string, mcp: McpToolIdentity | undefined): string {
+  // Speak is Paseo's voice tool and reads as its own action on every provider.
+  if (mcp && !isSpeakToolName(mcp.tool)) {
+    return `${mcp.server}.${mcp.tool}`;
+  }
+  return humanizeToolName(name);
+}
+
 export function buildToolCallDisplayModel(input: ToolCallDisplayInput): ToolCallDisplayModel {
   const settledQuestion = projectSettledAskUserQuestion(input);
   if (settledQuestion) {
@@ -238,13 +246,12 @@ export function buildToolCallDisplayModel(input: ToolCallDisplayInput): ToolCall
     };
   }
   const errorText = input.status === "failed" ? formatErrorText(input.error) : undefined;
-  const paseoDisplay = input.agentMessage
-    ? buildAgentMessageDisplay(input.agentMessage)
-    : buildPaseoToolDisplay({
-        toolName: input.name,
-        detail: input.detail,
-        targetAgentTitle: input.targetAgentTitle,
-      });
+  const paseoDisplay = buildPaseoToolDisplay({
+    toolName: input.name,
+    mcp: input.mcp,
+    detail: input.detail,
+    targetAgentTitle: input.targetAgentTitle,
+  });
   if (paseoDisplay) {
     return {
       displayName: paseoDisplay.displayName,
@@ -257,8 +264,8 @@ export function buildToolCallDisplayModel(input: ToolCallDisplayInput): ToolCall
   const displayName =
     unknownDetailOverride.displayName ??
     canonicalDisplay.displayName ??
-    humanizeToolName(input.name);
-  const mcp = parseMcpToolName(input.name);
+    buildToolName(input.name, input.mcp);
+  const mcp = input.mcp ? null : parseMcpToolName(input.name);
   const summary =
     unknownDetailOverride.summary ??
     canonicalDisplay.summary ??

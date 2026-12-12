@@ -1,7 +1,12 @@
 import { memo, useCallback, useMemo } from "react";
 import { View } from "react-native";
 import { useTranslation } from "react-i18next";
-import { FileDiff, FileText, Search, SquareTerminal, Summary, Wrench } from "lucide-react-native";
+import FileDiff from "lucide-react-native/icons/file-diff";
+import FileText from "lucide-react-native/icons/file-text";
+import Search from "lucide-react-native/icons/search";
+import SquareTerminal from "lucide-react-native/icons/square-terminal";
+import Summary from "lucide-react-native/icons/summary";
+import Wrench from "lucide-react-native/icons/wrench";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useDisclosureHold } from "@/agent-stream/disclosure";
 import { ExpandableBadge } from "@/components/message";
@@ -40,7 +45,9 @@ export const TurnSummaryLine = memo(function TurnSummaryLine({
           count: item.messageCount,
         })
       : null;
-  const label = [toolLabel, messageLabel].filter(Boolean).join(", ") || t("turnSummary.details");
+  const label =
+    [toolLabel, messageLabel].filter(Boolean).join(", ") ||
+    t(item.isLive ? "turnSummary.working" : "turnSummary.details");
   const activityIcons = useTurnActivityIcons(item);
   const hold = useDisclosureHold();
   const toggle = useCallback(
@@ -55,6 +62,7 @@ export const TurnSummaryLine = memo(function TurnSummaryLine({
       labelAccessory={activityIcons}
       icon={Summary}
       isExpanded={item.expanded}
+      isLoading={Boolean(item.isLive && !item.expanded)}
       onToggle={toggle}
       borderlessWhenExpanded
     />

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, type ReactNode } from "react";
 import { View } from "react-native";
 import { BottomSheetScrollView, type BottomSheetScrollViewMethods } from "@gorhom/bottom-sheet";
-import { Plug, Wrench } from "lucide-react-native";
+import Plug from "lucide-react-native/icons/plug";
+import Wrench from "lucide-react-native/icons/wrench";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import {
   type ContextBridge,

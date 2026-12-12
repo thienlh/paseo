@@ -1,7 +1,8 @@
 import React, { act } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { Root } from "react-dom/client";
+import { createRegistriesRoot } from "@/core-actions/testing";
 import { PortalProvider } from "@gorhom/portal";
-import { createRoot, type Root } from "react-dom/client";
 import type { AgentMetric } from "@getpaseo/protocol/agent-types";
 import { waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,7 +32,7 @@ beforeEach(() => {
   host = document.createElement("div");
   host.style.width = "880px";
   document.body.appendChild(host);
-  root = createRoot(host);
+  root = createRegistriesRoot(host);
 });
 
 afterEach(async () => {
@@ -246,11 +247,8 @@ it("opens the fork menu with distinct, clearly labeled destinations", () => {
   const newWorkspace = document.querySelector("[data-testid=assistant-fork-menu-new-workspace]");
   expect(newTab?.textContent).toBe("Fork to new tab");
   expect(newWorkspace?.textContent).toBe("Fork to new workspace");
-  expect(newTab?.querySelectorAll("svg")).toHaveLength(1);
-  expect(newWorkspace?.querySelectorAll("svg")).toHaveLength(1);
-  expect(newTab?.querySelector("svg")?.outerHTML).not.toBe(
-    newWorkspace?.querySelector("svg")?.outerHTML,
-  );
+  expect(newTab?.querySelectorAll("[data-icon=MessageSquarePlus]")).toHaveLength(1);
+  expect(newWorkspace?.querySelectorAll("[data-icon=Split]")).toHaveLength(1);
 });
 
 it.each(["src/example.ts", "Dockerfile", "Makefile", "docs/my notes.md", "src/file.svg"])(
@@ -345,4 +343,45 @@ it("keeps the duration on one line when changed files compete for a narrow foote
   for (const chip of host.querySelectorAll("[data-testid=turn-file-change]")) {
     expect(chip.getBoundingClientRect().right).toBeLessThanOrEqual(footerBounds.right);
   }
+});
+
+const projectedReply: StreamItem = {
+  kind: "plugin",
+  id: "genui/reply/1",
+  source: {
+    kind: "assistant_message",
+    id: "reply",
+    messageId: "provider-reply-1",
+    text: 'Done.\n\n```ui\nCard("Summary", [])\n```',
+    timelineCursor: { epoch: "e1", seq: 5, anchorSeq: 5 },
+    timestamp: FRIDAY_NIGHT,
+  },
+  timelineCursor: { epoch: "e1", seq: 5, anchorSeq: 5 },
+  timestamp: FRIDAY_NIGHT,
+  pluginId: "genui",
+  pluginItemId: "reply/1",
+  itemKind: "genui-block",
+  version: 1,
+  data: {},
+};
+
+it("renders copy, fork, and duration for a plugin-projected assistant reply", () => {
+  const onFork = vi.fn();
+
+  act(() =>
+    root.render(
+      <CompletedTurnFooterRow
+        strategy={createNativeStreamStrategy()}
+        items={[projectedReply]}
+        timing={COMPLETED_TIMING}
+        startIndex={0}
+        supportsTimelineCursor={true}
+        onForkAssistantTurn={onFork}
+      />,
+    ),
+  );
+
+  expect(host.querySelector('[aria-label="Copy turn"]')).not.toBeNull();
+  expect(host.querySelector("[data-testid=assistant-fork-menu-trigger]")).not.toBeNull();
+  expect(host.textContent).toContain("Worked for 26s");
 });

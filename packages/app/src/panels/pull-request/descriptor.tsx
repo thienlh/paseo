@@ -1,4 +1,4 @@
-import { ListChecks } from "lucide-react-native";
+import ListChecks from "lucide-react-native/icons/list-checks";
 import { withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import type { PanelPresentation } from "@/panels/panel-registry";

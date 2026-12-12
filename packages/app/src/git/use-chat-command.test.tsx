@@ -81,24 +81,38 @@ const context = {
 };
 const key = buildWorkspaceTabPersistenceKey({ serverId: "server", workspaceId: "workspace" })!;
 const sent: string[] = [];
+const queued: string[] = [];
 let fail = false;
 beforeEach(() => {
   vi.stubGlobal("React", React);
   errors.length = 0;
   sent.length = 0;
+  queued.length = 0;
   fail = false;
   useSessionStore.setState({ sessions: {} });
   // The transport is the only test boundary; layout, queue and message submission are real.
   const client = {
     isConnected: true,
-    sendAgentMessage: async (id: string, text: string) => {
+    listAgentQueue: async () => ({ items: queued.map((text) => ({ text })) }),
+    sendAgentMessage: async (
+      id: string,
+      text: string,
+      options: { activeTurnBehavior?: string },
+    ) => {
       expect(id).toBe("current");
       if (fail) throw new Error("Host disconnected");
-      sent.push(text);
+      if (options.activeTurnBehavior === "queue") queued.push(text);
+      else sent.push(text);
     },
   } as unknown as DaemonClient;
   const store = useSessionStore.getState();
   store.initializeSession("server", client);
+  store.updateSessionServerInfo("server", {
+    serverId: "server",
+    hostname: null,
+    version: null,
+    features: { agentMessageQueue: true },
+  });
   store.setWorkspaces("server", new Map([[workspace.id, workspace]]));
   store.setAgents("server", new Map([[agent.id, agent]]));
   useWorkspaceLayoutStore.setState({ layoutByWorkspace: {} });
@@ -129,14 +143,21 @@ describe("Git commands in the current chat", () => {
     expect([...session.agents.keys()]).toEqual(["current"]);
     expect(errors).toEqual([]);
   });
-  it("queues behind a busy chat without sending or interrupting", async () => {
+  it("queues once on the host behind a busy chat without interrupting", async () => {
     useSessionStore.getState().setInitializingAgents("server", new Map([["current", true]]));
     const { result } = setup();
     await act(async () => result.current.send("commit"));
     expect(sent).toEqual([]);
-    const queued = useSessionStore.getState().sessions.server.queuedMessages.get("current");
+    await act(async () => result.current.send("commit"));
     expect(queued).toHaveLength(1);
-    expect(queued?.[0].text).toContain("commit and push all changes");
+    expect(queued[0]).toContain("commit and push all changes");
+  });
+  it("respects an existing host queue even when the chat is idle", async () => {
+    queued.push("Earlier request");
+    const { result } = setup();
+    await act(async () => result.current.send("pr"));
+    expect(sent).toEqual([]);
+    expect(queued).toEqual(["Earlier request", expect.stringContaining("Create a pull request")]);
   });
   it("reports a failed send and permits a retry without a false Git success", async () => {
     const { result } = setup();

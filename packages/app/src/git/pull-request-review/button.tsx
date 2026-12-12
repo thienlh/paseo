@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from "react";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { TextSearch } from "lucide-react-native";
+import TextSearch from "lucide-react-native/icons/text-search";
 import { useTranslation } from "react-i18next";
 import { create } from "zustand";
 import { Button } from "@/components/ui/button";

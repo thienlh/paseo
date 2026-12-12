@@ -9,7 +9,12 @@ import {
   type ToolbarLabelTriggerState,
 } from "@/components/ui/toolbar-label-trigger";
 import { isWeb } from "@/constants/platform";
-import { ChevronDown, ChevronUp, Play, Plus, Square, Globe } from "lucide-react-native";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronUp from "lucide-react-native/icons/chevron-up";
+import Play from "lucide-react-native/icons/play";
+import Plus from "lucide-react-native/icons/plus";
+import Square from "lucide-react-native/icons/square";
+import Globe from "lucide-react-native/icons/globe";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
@@ -224,7 +229,7 @@ function RunButton({ script, actions, connected, dispatch }: ExecutionControlsPr
 
 function ExecutionServiceButton({ script, actions, onOpenUrl }: ExecutionControlsProps) {
   const { t } = useTranslation();
-  const selectedLink = script ? actions.resolveLinks(script).selected : null;
+  const selectedLink = script ? actions.resolveLocalLink(script) : null;
   const open = useCallback(() => {
     if (selectedLink) void openServiceUrl(selectedLink.url, { openInApp: onOpenUrl });
   }, [onOpenUrl, selectedLink]);

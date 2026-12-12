@@ -9,8 +9,32 @@ import { generateDraftId } from "@/stores/draft-keys";
 import { navigateToWorkspace } from "@/stores/navigation-active-workspace-store";
 import { useSessionStore } from "@/stores/session-store";
 import { createUserMessage, generateMessageId, type UserMessageItem } from "@/types/stream";
-import { encodeImages } from "@/utils/encode-images";
+import { prepareImageAttachmentsForSend } from "@/attachments/service";
+import type { DaemonClient } from "@getpaseo/client/internal/daemon-client";
 import { toErrorMessage } from "@/utils/error-messages";
+
+async function retryPayload(client: DaemonClient, message: UserMessageItem) {
+  const images = message.images ?? [];
+  const uploads = images
+    .filter((image) => image.storageType === "daemon-upload")
+    .map(({ id, fileName, mimeType, path, size }) => ({
+      type: "uploaded_file" as const,
+      role: "image" as const,
+      id,
+      fileName,
+      mimeType,
+      path,
+      size,
+    }));
+  const prepared = await prepareImageAttachmentsForSend({
+    client,
+    images: images.filter((image) => image.storageType !== "daemon-upload"),
+  });
+  return {
+    images: prepared.images ?? [],
+    attachments: [...(message.attachments ?? []), ...uploads, ...(prepared.attachments ?? [])],
+  };
+}
 
 export type UsageLimitRetryAction = "retry" | "new-chat";
 
@@ -56,11 +80,10 @@ export function useUsageLimitRetry(input: {
         }),
       );
       try {
-        const images = await encodeImages(message.images);
+        const payload = await retryPayload(client, message);
         await client.sendAgentMessage(agentId, message.text, {
           messageId: clientMessageId,
-          images: images ?? [],
-          attachments: message.attachments ?? [],
+          ...payload,
         });
         submission.accept(agentId, clientMessageId);
       } catch (error) {
@@ -86,15 +109,14 @@ export function useUsageLimitRetry(input: {
         providerOptions: { ...agent.options },
       });
       const idempotencyKey = generateDraftId();
-      const images = await encodeImages(message.images);
+      const payload = await retryPayload(client, message);
       const created = await client.createAgent({
         idempotencyKey,
         config,
         workspaceId,
         clientMessageId: generateMessageId(),
         ...(message.text ? { initialPrompt: message.text } : {}),
-        images: images ?? [],
-        attachments: message.attachments ?? [],
+        ...payload,
       });
       navigateToWorkspace({
         serverId,

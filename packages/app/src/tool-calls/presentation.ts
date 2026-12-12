@@ -1,5 +1,3 @@
-import type { AgentMessage } from "@getpaseo/protocol/agent-message";
-import { buildAgentMessageDisplay } from "@getpaseo/protocol/paseo-tool-presentation/index";
 import {
   isAskUserQuestionToolName,
   projectSettledAskUserQuestion,
@@ -7,11 +5,9 @@ import {
 } from "@getpaseo/protocol/question-tool-display";
 import type { PlanOutcome } from "@/components/plan-card";
 import type { ComponentType } from "react";
-import type { ToolCallDetail } from "@getpaseo/protocol/agent-types";
-import {
-  buildToolCallDisplayModel,
-  type ToolCallDisplayInput,
-} from "@getpaseo/protocol/tool-call-display";
+import type { ToolCallDetail, McpToolIdentity } from "@getpaseo/protocol/agent-types";
+import type { ToolCallDisplayInput } from "@/utils/tool-call-display";
+import { buildToolCallDisplayModel } from "@/utils/tool-call-display";
 import { extractToolCallFilePath } from "@/utils/extract-tool-call-file-path";
 import { buildToolCallEditDiffStat, type ToolCallEditDiffStat } from "./edit-diff";
 import {
@@ -23,8 +19,8 @@ type ToolCallStatus = "executing" | "running" | "completed" | "failed" | "cancel
 export type ToolCallPresentationIcon = ComponentType<{ size?: number; color?: string }>;
 
 interface BuildToolCallPresentationInput {
-  agentMessage?: AgentMessage;
   toolName: string;
+  mcp?: McpToolIdentity;
   status: ToolCallStatus;
   error: unknown;
   detail?: ToolCallDetail;
@@ -61,7 +57,7 @@ export interface ToolCallPresentation {
 export type ToolCallIconResolver = (
   toolName: string,
   detail: ToolCallDetail | undefined,
-  agentMessage: AgentMessage | undefined,
+  mcp?: McpToolIdentity,
 ) => ToolCallPresentationIcon;
 
 function displayStatus(status: ToolCallStatus): ToolCallDisplayInput["status"] {
@@ -75,25 +71,20 @@ function displayDetail(detail: ToolCallDetail | undefined): ToolCallDetail {
 export function buildToolCallPresentation(
   input: BuildToolCallPresentationInput,
 ): ToolCallPresentation {
-  const sourceDetail = input.agentMessage
-    ? buildAgentMessageDisplay(input.agentMessage).detail
-    : input.detail;
+  const sourceDetail = input.detail;
   const pendingQuestion =
-    !input.agentMessage &&
     (input.status === "running" || input.status === "executing") &&
     isAskUserQuestionToolName(input.toolName);
-  const settledQuestion = input.agentMessage
-    ? undefined
-    : projectSettledAskUserQuestion({
-        name: input.toolName,
-        status: displayStatus(input.status),
-        detail: displayDetail(sourceDetail),
-        metadata: input.metadata,
-      });
+  const settledQuestion = projectSettledAskUserQuestion({
+    name: input.toolName,
+    status: displayStatus(input.status),
+    detail: displayDetail(sourceDetail),
+    metadata: input.metadata,
+  });
   const detail = settledQuestion?.detail ?? sourceDetail;
   const displayModel = buildToolCallDisplayModel({
     name: input.toolName,
-    agentMessage: input.agentMessage,
+    mcp: input.mcp,
     status: displayStatus(input.status),
     error: input.error ?? null,
     detail: displayDetail(sourceDetail),
@@ -118,7 +109,7 @@ export function buildToolCallPresentation(
     summary: displayModel.summary,
     errorText: displayModel.errorText,
     diffStat: buildToolCallEditDiffStat(detail),
-    icon: input.resolveIcon(input.toolName, detail, input.agentMessage),
+    icon: input.resolveIcon(input.toolName, detail, input.mcp),
     isLoadingDetails,
     hasDetails,
     canOpenDetails: hasDetails || isLoadingDetails,

@@ -9,7 +9,8 @@ import {
 } from "react-native";
 import { PressHighlight } from "@/components/ui/press-highlight";
 import { ScrollView as GHScrollView } from "react-native-gesture-handler";
-import { ChevronDown, ChevronRight } from "lucide-react-native";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
 import type { DiffLine, DiffSegment as DiffSegmentModel } from "@/utils/tool-call-parsers";
 import type { HighlightToken } from "@getpaseo/highlight";

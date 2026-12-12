@@ -71,6 +71,32 @@ describe("useUsageLimitRetry", () => {
     expect(result.current.pendingAction).toBeNull();
   });
 
+  it("reuses a host image when retrying a reloaded message", async () => {
+    const sendAgentMessage = vi.fn().mockResolvedValue(undefined);
+    useSessionStore.getState().initializeSession("server-a", clientWith({ sendAgentMessage }));
+    const { result } = renderHook(() =>
+      useUsageLimitRetry({ serverId: "server-a", agentId: "agent-1", agent }),
+    );
+    const image = {
+      id: "photo",
+      fileName: "photo.png",
+      path: "/uploads/photo.png",
+      mimeType: "image/png",
+      size: 142,
+    };
+    await act(async () =>
+      result.current.retry({
+        ...message,
+        images: [{ ...image, storageType: "daemon-upload" }],
+      }),
+    );
+    expect(sendAgentMessage).toHaveBeenCalledWith("agent-1", message.text, {
+      messageId: expect.any(String),
+      images: [],
+      attachments: [attachment, { ...image, type: "uploaded_file", role: "image" }],
+    });
+  });
+
   it("creates a clean agent with the original request and opens it", async () => {
     const createAgent = vi.fn().mockResolvedValue({ id: "new-agent" });
     useSessionStore.getState().initializeSession("server-a", clientWith({ createAgent }));

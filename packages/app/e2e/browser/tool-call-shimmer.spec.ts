@@ -5,30 +5,34 @@ import { expectComposerVisible } from "../support/helpers/composer";
 import { openAgentRoute, seedMockAgentWorkspace } from "../support/helpers/mock-agent";
 
 interface ShimmerEvidence {
-  animationDuration: string;
+  durationMs: number;
   endPx: number;
   label: string;
   renderedWidth: number;
   startPx: number;
 }
 
-async function readShimmerEvidence(locator: Locator): Promise<ShimmerEvidence> {
-  return locator.evaluate((root) => {
-    const shimmer = Array.from(root.querySelectorAll<HTMLElement>("*")).find((element) =>
-      getComputedStyle(element).animationName.includes("paseo-toolcall-shimmer"),
-    );
-    if (!shimmer) {
-      throw new Error("Expected a running shimmer inside the badge");
-    }
-    const style = getComputedStyle(shimmer);
-    return {
-      animationDuration: style.animationDuration,
-      endPx: Number.parseFloat(style.getPropertyValue("--paseo-shimmer-end")),
-      label: shimmer.textContent ?? "",
-      renderedWidth: shimmer.getBoundingClientRect().width,
-      startPx: Number.parseFloat(style.getPropertyValue("--paseo-shimmer-start")),
-    };
-  });
+// The band is the shimmer's moving window; its animation carries the sweep it was measured for.
+async function readShimmerEvidence(badge: Locator): Promise<ShimmerEvidence> {
+  return badge
+    .getByTestId("label-shimmer")
+    .first()
+    .evaluate((shimmer) => {
+      const effect = shimmer.firstElementChild?.getAnimations()[0]?.effect;
+      if (!(effect instanceof KeyframeEffect)) {
+        throw new Error("Expected a running shimmer inside the badge");
+      }
+      const [startPx, endPx] = effect
+        .getKeyframes()
+        .map((keyframe) => new DOMMatrix(String(keyframe.transform)).m41);
+      return {
+        durationMs: Number(effect.getComputedTiming().duration),
+        endPx,
+        label: shimmer.textContent ?? "",
+        renderedWidth: shimmer.getBoundingClientRect().width,
+        startPx,
+      };
+    });
 }
 
 test("expands the active group and shimmers only its latest running row", async ({
@@ -65,11 +69,11 @@ test("expands the active group and shimmers only its latest running row", async 
     }
     await expect(group.getByTestId("tool-call-badge").first()).toBeVisible();
     const header = group.getByRole("button").first();
-    await expect(header.locator('[style*="paseo-toolcall-shimmer"]')).toHaveCount(0);
+    await expect(header.getByTestId("label-shimmer")).toHaveCount(0);
 
     await gate.waitForSecondRunning();
     gate.releaseSecondRunning();
-    await expect(header.locator('[style*="paseo-toolcall-shimmer"]')).toHaveCount(0);
+    await expect(header.getByTestId("label-shimmer")).toHaveCount(0);
     const runningChild = group.getByTestId("tool-call-badge").last();
     await expect(runningChild).toBeVisible();
     const sameGroupNode = await group.evaluate(

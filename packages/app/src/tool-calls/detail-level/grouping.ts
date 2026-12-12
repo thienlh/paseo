@@ -1,5 +1,5 @@
 import { isTurnTrigger, isTurnBoundary } from "@/agent-stream/turn-membership";
-import type { ToolCallDetail } from "@getpaseo/protocol/agent-types";
+import type { ToolCallDetail, McpToolIdentity } from "@getpaseo/protocol/agent-types";
 import { splitProviderMessage } from "@/components/provider-image";
 import { isPaseoToolName, parseMcpToolName } from "@getpaseo/protocol/tool-name-normalization";
 import type { StreamItem, ToolCallItem, ThoughtItem } from "@/types/stream";
@@ -7,6 +7,7 @@ import type { StreamItem, ToolCallItem, ThoughtItem } from "@/types/stream";
 export interface ToolCallDescriptor {
   detail: ToolCallDetail;
   name: string;
+  mcp?: McpToolIdentity;
   status: "executing" | "running" | "completed" | "failed" | "canceled";
   error: unknown;
   metadata?: Record<string, unknown>;
@@ -49,6 +50,7 @@ export function describeToolCall(item: ToolCallItem): ToolCallDescriptor {
     return {
       detail: data.detail,
       name: data.name,
+      mcp: data.mcp,
       status: data.status,
       error: data.error,
       metadata: data.metadata,
@@ -82,9 +84,9 @@ export function isGroupableToolCall(
 
 export function getMcpServerForCall(call: StreamItem): string | null {
   if (call.kind !== "tool_call") return null;
-  const name = describeToolCall(call).name;
-  if (isPaseoToolName(name)) return null;
-  return parseMcpToolName(name)?.server ?? null;
+  const { name, mcp } = describeToolCall(call);
+  if (isPaseoToolName(name, mcp)) return null;
+  return mcp?.server ?? parseMcpToolName(name)?.server ?? null;
 }
 
 function hasCompatibleMcpServer(pending: readonly GroupableItem[], item: StreamItem): boolean {

@@ -2,9 +2,10 @@ import path from "node:path";
 import { existsSync } from "node:fs";
 import { test, expect, type Page } from "../support/fixtures";
 import { gotoAppShell } from "../support/helpers/app";
+import { openProjectContextMenu } from "../support/helpers/sidebar";
 import {
   addProjectFlowInput,
-  chooseAddProjectMethod,
+  addProjectFlowSubmit,
   openAddProjectFlow,
 } from "../support/helpers/add-project-flow";
 import { expectOpenedProject } from "../support/helpers/project-picker-ui";
@@ -21,11 +22,7 @@ function workspaceRowTestId(workspaceId: string): string {
 async function removeProjectFromSidebar(page: Page, projectViewKey: string): Promise<void> {
   const projectRow = page.getByTestId(`sidebar-project-row-${projectViewKey}`);
   await expect(projectRow).toBeVisible({ timeout: 30_000 });
-  await projectRow.hover();
-
-  const kebab = page.getByTestId(`sidebar-project-kebab-${projectViewKey}`);
-  await expect(kebab).toBeVisible({ timeout: 10_000 });
-  await kebab.click();
+  await openProjectContextMenu(page, projectViewKey);
 
   // Removing a project raises a browser confirm; accept it so the
   // user-confirmed removal proceeds deterministically.
@@ -38,7 +35,6 @@ async function removeProjectFromSidebar(page: Page, projectViewKey: string): Pro
 
 async function addProjectFromPicker(page: Page, projectPath: string): Promise<string> {
   await openAddProjectFlow(page);
-  await chooseAddProjectMethod(page, "directory-search");
 
   const input = addProjectFlowInput(page);
   await input.fill(projectPath);
@@ -70,7 +66,6 @@ test.describe("Project picker search", () => {
     await gotoAppShell(page);
     await waitForSidebarProjectListReady(page);
     await openAddProjectFlow(page);
-    await chooseAddProjectMethod(page, "directory-search");
 
     const input = addProjectFlowInput(page);
     await input.fill(projectPickerFixture.fuzzyQuery);
@@ -78,6 +73,7 @@ test.describe("Project picker search", () => {
     const suggestion = page.getByText(projectPickerFixture.projectName, { exact: false }).first();
     await expect(suggestion).toBeVisible({ timeout: 30_000 });
     await suggestion.click();
+    await addProjectFlowSubmit(page).click();
 
     const projectId = await expectOpenedProject(page, projectPickerFixture.projectName);
     projectPickerFixture.rememberProjectId(projectId);
@@ -89,13 +85,11 @@ test.describe("Project picker search", () => {
     await gotoAppShell(page);
     await waitForSidebarProjectListReady(page);
     await openAddProjectFlow(page);
-    await chooseAddProjectMethod(page, "directory-search");
 
     const input = addProjectFlowInput(page);
     await input.fill("paseo-loading-state-no-match");
 
-    await expect(page.getByText("Start typing a path", { exact: true })).toHaveCount(0);
-    await expect(page.getByText("Loading...", { exact: true })).toBeVisible();
+    await expect(page.getByText("Searching...", { exact: true })).toBeVisible();
   });
 });
 

@@ -1,7 +1,8 @@
 import { memo, useCallback, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
-import { MessageSquarePlus, RotateCw } from "lucide-react-native";
+import MessageSquarePlus from "lucide-react-native/icons/message-square-plus";
+import RotateCw from "lucide-react-native/icons/rotate-cw";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { assistantMessageStylesheet } from "@/components/message";

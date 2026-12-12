@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { StyleSheet, View } from "react-native";
-import { Play } from "lucide-react-native";
+import Play from "lucide-react-native/icons/play";
 import Animated, {
   cancelAnimation,
   Easing,

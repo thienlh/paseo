@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { useSessionStore, selectAgentTurnPresentation } from "@/stores/session-store";
 import { useWorkspaceLayoutStore } from "@/stores/workspace-layout-store";
 import { buildWorkspaceTabPersistenceKey } from "@/workspace-tabs/model";
-import { dispatchComposerAgentMessage, queueComposerMessage } from "@/composer/actions";
+import { dispatchComposerAgentMessage, enqueueComposerAgentMessage } from "@/composer/actions";
 import { createMessageSubmissionWriter } from "@/composer/submission/writer";
 import { useToast } from "@/contexts/toast-context";
 import { i18n } from "@/i18n/i18next";
@@ -33,7 +33,7 @@ function resolveChatRecipient(serverId: string, cwd: string, workspaceId?: strin
   const agent = session.agents.get(agentId);
   if (!agent || agent.cwd !== cwd || agent.archivedAt)
     throw new Error(i18n.t("workspace.git.actions.chat.selectChat"));
-  return { store, session, client, workspaceKey, agentId };
+  return { session, client, workspaceKey, agentId };
 }
 
 export function useGitChatCommand(input: {
@@ -56,7 +56,7 @@ export function useGitChatCommand(input: {
       dismissFailure.current?.();
       useGitChatSubmission.setState((state) => ({ pending: new Set(state.pending).add(key) }));
       try {
-        const { store, session, client, workspaceKey, agentId } = resolveChatRecipient(
+        const { session, client, workspaceKey, agentId } = resolveChatRecipient(
           serverId,
           cwd,
           workspaceId,
@@ -68,18 +68,15 @@ export function useGitChatCommand(input: {
         const busy =
           selectAgentTurnPresentation(session, agentId).isActive ||
           session.initializingAgents.get(agentId) === true;
-        if (busy || (session.queuedMessages.get(agentId)?.length ?? 0) > 0) {
-          if (session.queuedMessages.get(agentId)?.some((message) => message.text === text)) return;
-          queueComposerMessage({
-            agentId,
-            text,
-            attachments: [],
-            queue: {
-              read: (id) =>
-                useSessionStore.getState().sessions[serverId]?.queuedMessages.get(id) ?? [],
-              write: (update) => store.setQueuedMessages(serverId, update),
-            },
-          });
+        // The selected chat may not have mounted its queue subscription yet.
+        // COMPAT(agentMessageQueue): added in v0.18.2, remove gate after 2027-06-01.
+        const queued =
+          busy || session.serverInfo?.features?.agentMessageQueue
+            ? (await client.listAgentQueue(agentId)).items
+            : [];
+        if (busy || queued.length) {
+          if (queued.some((message) => message.text === text)) return;
+          await enqueueComposerAgentMessage({ client, agentId, text, attachments: [] });
           toast.show(i18n.t("workspace.git.actions.chat.queued"));
         } else {
           await dispatchComposerAgentMessage({
@@ -87,7 +84,6 @@ export function useGitChatCommand(input: {
             agentId,
             text,
             attachments: [],
-            encodeImages: async () => [],
             submission: createMessageSubmissionWriter(serverId),
             activeTurnBehavior: "steer",
           });

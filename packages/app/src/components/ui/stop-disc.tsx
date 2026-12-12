@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
-import { Square } from "lucide-react-native";
+import Square from "lucide-react-native/icons/square";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import type { LayoutValue } from "@/components/ui/control-sizing";
 import { useIsCompactFormFactor } from "@/constants/layout";

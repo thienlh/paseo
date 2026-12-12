@@ -1,5 +1,7 @@
 import type { SettledQuestionEntry } from "@getpaseo/protocol/question-tool-display";
-import { ChevronRight, CircleCheck, X } from "lucide-react-native";
+import ChevronRight from "lucide-react-native/icons/chevron-right";
+import CircleCheck from "lucide-react-native/icons/circle-check";
+import X from "lucide-react-native/icons/x";
 import { useCallback, useMemo } from "react";
 import { Text, View, type PressableStateCallbackType } from "react-native";
 import { StyleSheet, withUnistyles } from "react-native-unistyles";
